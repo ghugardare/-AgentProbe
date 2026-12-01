@@ -1,0 +1,4 @@
+AgentProbe v0.1.0 Release Notes
+- Added decorator (@trace_agent, @trace_tool) and context manager (trace_run) tracing.
+- Added automatic secret redaction for API keys and Bearer tokens.
+- Added per-run JSONL trace persistence and CLI inspection commands.

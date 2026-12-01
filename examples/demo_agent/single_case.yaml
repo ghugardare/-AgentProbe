@@ -1,0 +1,16 @@
+﻿suite_name: single_test
+description: Single calculator test
+
+cases:
+  - id: calc_basic_01
+    task: "Compute (25 * 4) + sqrt(81)."
+    expected_outcome: "109"
+    category: math
+    difficulty: easy
+    checks:
+      - type: exact_match
+        value: "109"
+      - type: tool_called
+        tool: calculator
+      - type: max_steps
+        max_steps: 8

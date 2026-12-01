@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgentProbe | Run Comparison</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #0b1020;
+            --panel: #151d30;
+            --panel-light: #1c2840;
+            --text: #e8edf7;
+            --muted: #9aa8bd;
+            --border: #2b3850;
+            --green: #38c995;
+            --red: #ff737e;
+            --yellow: #f4c76b;
+            --blue: #78aaff;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 36px 20px;
+            background: var(--bg);
+            color: var(--text);
+            font-family: Inter, Segoe UI, Arial, sans-serif;
+        }
+
+        .container { max-width: 1180px; margin: auto; }
+
+        h1 { margin: 0; font-size: 30px; }
+        h2 { font-size: 19px; margin: 0 0 18px; }
+        h3 { font-size: 15px; margin: 14px 0 8px; }
+
+        .subtitle, .muted { color: var(--muted); }
+        .subtitle { margin: 9px 0 28px; }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            padding: 22px;
+            margin-bottom: 20px;
+        }
+
+        .verdict {
+            display: inline-block;
+            padding: 7px 13px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: .7px;
+        }
+
+        .improved { color: var(--green); background: #12372f; }
+        .regressed { color: var(--red); background: #401f2a; }
+        .mixed { color: var(--yellow); background: #40351d; }
+        .unchanged { color: var(--blue); background: #1d3150; }
+
+        .summary { margin-top: 15px; line-height: 1.6; }
+
+        .run-grid, .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+            margin-top: 20px;
+        }
+
+        .run-card, .stat {
+            background: var(--panel-light);
+            padding: 16px;
+            border-radius: 9px;
+            min-width: 0;
+        }
+
+        .run-card p {
+            margin: 7px 0 0;
+            overflow-wrap: anywhere;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .stat-label { color: var(--muted); font-size: 12px; }
+        .stat-value { font-size: 27px; font-weight: 750; margin-top: 8px; }
+
+        .table-wrap { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 12px 10px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+
+        th { color: var(--muted); font-weight: 650; }
+        td { overflow-wrap: anywhere; }
+        tr:last-child td { border-bottom: 0; }
+
+        .positive { color: var(--green); }
+        .negative { color: var(--red); }
+        .neutral { color: var(--muted); }
+
+        .chart-list {
+            display: grid;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+
+        .chart-row {
+            background: var(--panel-light);
+            padding: 12px 14px;
+            border-radius: 8px;
+        }
+
+        .chart-head {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        .bar-track {
+            background: #0f1628;
+            border-radius: 6px;
+            height: 10px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .bar-a { height: 100%; background: var(--blue); }
+        .bar-b { height: 100%; background: var(--red); }
+
+        .case-list { display: grid; gap: 12px; }
+
+        .case-card {
+            background: var(--panel-light);
+            padding: 15px;
+            border-radius: 9px;
+            border-left: 3px solid var(--border);
+        }
+
+        .case-card.regression { border-left-color: var(--red); }
+        .case-card.improvement { border-left-color: var(--green); }
+
+        .case-meta {
+            color: var(--muted);
+            font-size: 12px;
+            margin-top: 6px;
+        }
+
+        .reason {
+            margin-top: 10px;
+            font-size: 13px;
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+        }
+
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .filter-btn {
+            background: var(--panel-light);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: 6px 12px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .filter-btn.active {
+            border-color: var(--blue);
+            color: var(--blue);
+        }
+
+        details.trace-box {
+            margin-top: 10px;
+            background: #101729;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 12px;
+        }
+
+        details.trace-box summary {
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--blue);
+        }
+
+        .trace-step {
+            border-top: 1px solid var(--border);
+            margin-top: 8px;
+            padding-top: 8px;
+            font-size: 12px;
+        }
+
+        .trace-step pre {
+            margin: 4px 0 0;
+            padding: 8px;
+            background: #0b1020;
+            border-radius: 6px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-size: 11px;
+        }
+
+        .empty { color: var(--muted); font-size: 13px; }
+        footer { text-align: center; color: var(--muted); font-size: 12px; padding: 10px; }
+
+        @media (max-width: 600px) {
+            body { padding: 22px 12px; }
+            h1 { font-size: 24px; }
+            .panel { padding: 16px; }
+        }
+    </style>
+</head>
+<body>
+<main class="container">
+    <header>
+        <h1>AgentProbe</h1>
+        <p class="subtitle">Evaluation Run Comparison Report</p>
+    </header>
+
+    <section class="panel">
+        <span class="verdict {{ comparison.verdict.value }}">
+            {{ comparison.verdict.value }}
+        </span>
+        <p class="summary">{{ comparison.summary }}</p>
+
+        <div class="run-grid">
+            <div class="run-card">
+                <h3>Baseline · Run A</h3>
+                <p><strong>ID:</strong> {{ comparison.run_a_id }}</p>
+                <p><strong>Suite:</strong> {{ comparison.suite_name_a }}</p>
+                <p><strong>Agent:</strong> {{ comparison.agent_ref_a }}</p>
+            </div>
+            <div class="run-card">
+                <h3>Candidate · Run B</h3>
+                <p><strong>ID:</strong> {{ comparison.run_b_id }}</p>
+                <p><strong>Suite:</strong> {{ comparison.suite_name_b }}</p>
+                <p><strong>Agent:</strong> {{ comparison.agent_ref_b }}</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Case Outcome Overview</h2>
+        <div class="stats-grid">
+            <div class="stat">
+                <div class="stat-label">Regressions</div>
+                <div class="stat-value negative">{{ comparison.pass_to_fail | length }}</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Improvements</div>
+                <div class="stat-value positive">{{ comparison.fail_to_pass | length }}</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Unchanged Passed</div>
+                <div class="stat-value">{{ comparison.unchanged_pass | length }}</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Unchanged Failed</div>
+                <div class="stat-value">{{ comparison.unchanged_fail | length }}</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Added Cases</div>
+                <div class="stat-value">{{ comparison.added_cases | length }}</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">Removed Cases</div>
+                <div class="stat-value">{{ comparison.removed_cases | length }}</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Metric Comparison</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Metric</th>
+                        <th>Baseline (A)</th>
+                        <th>Candidate (B)</th>
+                        <th>Delta (B − A)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for metric in comparison.metric_deltas %}
+                    <tr>
+                        <td>{{ metric.label }}</td>
+                        <td>
+                            {% if metric.value_a is none %}N/A
+                            {% elif metric.unit == '%' %}{{ "%.1f"|format(metric.value_a * 100) }}%
+                            {% elif metric.unit == 'USD' %}${{ "%.6f"|format(metric.value_a) }}
+                            {% elif metric.unit == 'ms' %}{{ "%.1f"|format(metric.value_a) }} ms
+                            {% else %}{{ metric.value_a }}{% endif %}
+                        </td>
+                        <td>
+                            {% if metric.value_b is none %}N/A
+                            {% elif metric.unit == '%' %}{{ "%.1f"|format(metric.value_b * 100) }}%
+                            {% elif metric.unit == 'USD' %}${{ "%.6f"|format(metric.value_b) }}
+                            {% elif metric.unit == 'ms' %}{{ "%.1f"|format(metric.value_b) }} ms
+                            {% else %}{{ metric.value_b }}{% endif %}
+                        </td>
+                        <td>
+                            {% if metric.delta is none %}
+                                <span class="neutral">N/A</span>
+                            {% else %}
+                                {% set favorable = (metric.delta > 0 and metric.higher_is_better == true) or (metric.delta < 0 and metric.higher_is_better == false) %}
+                                {% set unfavorable = (metric.delta < 0 and metric.higher_is_better == true) or (metric.delta > 0 and metric.higher_is_better == false) %}
+                                <span class="{% if favorable %}positive{% elif unfavorable %}negative{% else %}neutral{% endif %}">
+                                    {% if metric.unit == '%' %}{{ "%+.1f"|format(metric.delta * 100) }} pp
+                                    {% elif metric.unit == 'USD' %}{{ "%+.6f"|format(metric.delta) }}
+                                    {% elif metric.unit == 'ms' %}{{ "%+.1f"|format(metric.delta) }} ms
+                                    {% else %}{{ "%+g"|format(metric.delta) }}{% endif %}
+                                </span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Failure Breakdown &amp; Taxonomy Changes</h2>
+        {% if comparison.failure_type_deltas %}
+        <div class="chart-list" aria-label="Failure Breakdown Chart">
+            {% for item in comparison.failure_type_deltas %}
+            <div class="chart-row">
+                <div class="chart-head">
+                    <strong>{{ item.failure_type.value }}</strong>
+                    <span class="muted">Baseline: {{ item.count_a }} · Candidate: {{ item.count_b }} ({{ "%+d"|format(item.delta) }})</span>
+                </div>
+                <div class="bar-track" title="Baseline count: {{ item.count_a }}">
+                    <div class="bar-a" style="width: {{ (item.count_a * 100 / max_failure_count) | round(1) }}%;"></div>
+                </div>
+                <div class="bar-track" title="Candidate count: {{ item.count_b }}">
+                    <div class="bar-b" style="width: {{ (item.count_b * 100 / max_failure_count) | round(1) }}%;"></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Failure Type</th>
+                        <th>Baseline</th>
+                        <th>Candidate</th>
+                        <th>Change</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for item in comparison.failure_type_deltas %}
+                    <tr>
+                        <td>{{ item.failure_type.value }}</td>
+                        <td>{{ item.count_a }}</td>
+                        <td>{{ item.count_b }}</td>
+                        <td class="{% if item.delta > 0 %}negative{% elif item.delta < 0 %}positive{% else %}neutral{% endif %}">
+                            {{ "%+d"|format(item.delta) }}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="empty">No failure taxonomy data available.</p>
+        {% endif %}
+    </section>
+
+    <section class="panel">
+        <h2>Regressions · Pass → Fail</h2>
+        {% if comparison.pass_to_fail %}
+        <div class="case-list">
+            {% for case in comparison.pass_to_fail %}
+            <article class="case-card regression">
+                <strong>{{ case.case_id }}</strong>
+                <div class="case-meta">{{ case.category }} · {{ case.difficulty }}</div>
+                <p class="reason">{{ case.failure_reason_b or 'No failure reason recorded.' }}</p>
+                {% if case.failure_types_b %}
+                <div class="case-meta">
+                    Failure types: {{ case.failure_types_b | map(attribute='value') | join(', ') }}
+                </div>
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty">No regressions detected.</p>
+        {% endif %}
+    </section>
+
+    <section class="panel">
+        <h2>Improvements · Fail → Pass</h2>
+        {% if comparison.fail_to_pass %}
+        <div class="case-list">
+            {% for case in comparison.fail_to_pass %}
+            <article class="case-card improvement">
+                <strong>{{ case.case_id }}</strong>
+                <div class="case-meta">{{ case.category }} · {{ case.difficulty }}</div>
+                <p class="reason">{{ case.task }}</p>
+                <div class="case-meta">
+                    Previous failure: {{ case.failure_reason_a or 'No failure reason recorded.' }}
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty">No improvements detected.</p>
+        {% endif %}
+    </section>
+
+    <section class="panel">
+        <h2>All Cases &amp; Interactive Trace Viewer</h2>
+        {% if comparison.all_cases %}
+        <div class="filter-bar">
+            <button type="button" class="filter-btn active" onclick="filterCases('all', this)">All ({{ comparison.all_cases | length }})</button>
+            <button type="button" class="filter-btn" onclick="filterCases('pass_to_fail', this)">Regressions ({{ comparison.pass_to_fail | length }})</button>
+            <button type="button" class="filter-btn" onclick="filterCases('fail_to_pass', this)">Improvements ({{ comparison.fail_to_pass | length }})</button>
+            <button type="button" class="filter-btn" onclick="filterCases('unchanged_fail', this)">Unchanged Failed ({{ comparison.unchanged_fail | length }})</button>
+        </div>
+        <div class="case-list" id="all-cases-list">
+            {% for case in comparison.all_cases %}
+            <article class="case-card {% if case.transition.value == 'pass_to_fail' %}regression{% elif case.transition.value == 'fail_to_pass' %}improvement{% endif %}" data-transition="{{ case.transition.value }}">
+                <strong>{{ case.case_id }}</strong> · <span class="muted">{{ case.transition.value }}</span>
+                <div class="case-meta">
+                    {{ case.category }} · {{ case.difficulty }}
+                    {% if case.pass_rate_a is not none and case.pass_rate_b is not none %}
+                    · Pass rate: {{ "%.0f"|format(case.pass_rate_a * 100) }}% → {{ "%.0f"|format(case.pass_rate_b * 100) }}%
+                    {% endif %}
+                    {% if case.flaky_a or case.flaky_b %}
+                    · Flaky: A={{ case.flaky_a }}, B={{ case.flaky_b }}
+                    {% endif %}
+                </div>
+                <p class="reason">{{ case.task }}</p>
+                {% if has_traces %}
+                    {% for label, trace_map in [('Baseline (A)', traces_by_case_a), ('Candidate (B)', traces_by_case_b)] %}
+                        {% set entries = trace_map.get(case.case_id, []) %}
+                        {% for entry in entries %}
+                        <details class="trace-box">
+                            <summary>{{ label }} · Attempt #{{ entry.attempt }} · {{ 'PASS' if entry.passed else 'FAIL' }} · {{ entry.trace.total_steps }} steps ({{ "%.1f"|format(entry.trace.total_latency_ms) }} ms)</summary>
+                            {% for ev in entry.trace.events %}
+                            <div class="trace-step">
+                                <strong>[{{ ev.step_index }}] {{ ev.step_type.value }}</strong>
+                                <span class="muted">({{ "%.1f"|format(ev.latency_ms) }} ms{% if ev.tool_name %} · tool={{ ev.tool_name }}{% endif %})</span>
+                                {% if ev.thought %}<pre>{{ ev.thought }}</pre>{% endif %}
+                                {% if ev.tool_input is not none %}<pre>Input: {{ ev.tool_input }}</pre>{% endif %}
+                                {% if ev.tool_output is not none %}<pre>Output: {{ ev.tool_output }}</pre>{% endif %}
+                                {% if ev.error %}<pre>Error: {{ ev.error }}</pre>{% endif %}
+                            </div>
+                            {% endfor %}
+                        </details>
+                        {% endfor %}
+                    {% endfor %}
+                {% endif %}
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty">No cases available.</p>
+        {% endif %}
+    </section>
+
+    <section class="panel">
+        <h2>Other Case Changes</h2>
+        {% for heading, cases in [
+            ('Unchanged Passed', comparison.unchanged_pass),
+            ('Unchanged Failed', comparison.unchanged_fail),
+            ('Added Cases', comparison.added_cases),
+            ('Removed Cases', comparison.removed_cases)
+        ] %}
+            <h3>{{ heading }} ({{ cases | length }})</h3>
+            {% if cases %}
+            <div class="case-list">
+                {% for case in cases %}
+                <article class="case-card">
+                    <strong>{{ case.case_id }}</strong>
+                    <div class="case-meta">{{ case.category }} · {{ case.difficulty }}</div>
+                    <p class="reason">{{ case.task }}</p>
+                    {% if case.flaky_a or case.flaky_b %}
+                    <div class="case-meta">Flaky: A={{ case.flaky_a }}, B={{ case.flaky_b }}</div>
+                    {% endif %}
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="empty">None</p>
+            {% endif %}
+        {% endfor %}
+    </section>
+
+    <footer>Generated by AgentProbe · Offline HTML report</footer>
+</main>
+<script>
+function filterCases(transition, btn) {
+    document.querySelectorAll('.filter-btn').forEach(function (el) {
+        el.classList.remove('active');
+    });
+    if (btn) btn.classList.add('active');
+    document.querySelectorAll('#all-cases-list .case-card').forEach(function (card) {
+        if (transition === 'all' || card.getAttribute('data-transition') === transition) {
+            card.style.display = '';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+}
+</script>
+</body>
+</html>

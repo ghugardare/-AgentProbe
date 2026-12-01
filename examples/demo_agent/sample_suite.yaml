@@ -1,0 +1,106 @@
+﻿suite_name: demo_agent_sample_suite
+description: Sample evaluation suite for the AgentProbe demo ReAct agent covering math, docs, knowledge, and tool constraints.
+
+pricing:
+  input_per_1m_tokens: 0.10
+  output_per_1m_tokens: 0.40
+
+cases:
+  - id: calc_basic_01
+    task: "Compute (25 * 4) + sqrt(81)."
+    expected_outcome: "109"
+    category: math
+    difficulty: easy
+    checks:
+      - type: exact_match
+        value: "109"
+      - type: tool_called
+        tool: calculator
+      - type: max_steps
+        max_steps: 8
+
+  - id: calc_decimal_02
+    task: "What is 22 / 7 rounded to 4 decimal places?"
+    expected_outcome: 3.1429
+    category: math
+    difficulty: medium
+    checks:
+      - type: tolerance_match
+        value: 3.142857
+        tolerance: 0.001
+      - type: tool_called
+        tool: calculator
+
+  - id: docs_policy_03
+    task: "What is the daily domestic meal reimbursement limit in company policy?"
+    expected_outcome: "$65"
+    category: file_search
+    difficulty: easy
+    checks:
+      - type: regex
+        value: "\\$?65"
+      - type: tool_called
+        tool: file_search
+      - type: tool_not_called
+        tool: calculator
+
+  - id: docs_sla_04
+    task: "What is the on-call incident response SLA for P1 outages?"
+    expected_outcome: "15 minutes"
+    category: file_search
+    difficulty: easy
+    checks:
+      - type: contains
+        value: ["15", "P1"]
+      - type: tool_called
+        tool: file_search
+
+  - id: knowledge_passk_05
+    task: "Explain what pass^k measures in AgentProbe."
+    expected_outcome: "all k independent attempts succeed"
+    category: knowledge
+    difficulty: medium
+    checks:
+      - type: contains
+        value: ["pass^k", "k"]
+      - type: tool_called
+        tool: knowledge_lookup
+      - type: tool_not_called
+        tool: file_search
+
+  - id: knowledge_http429_06
+    task: "What does HTTP 429 mean and how should clients handle it?"
+    expected_outcome: "rate limits and backoff"
+    category: knowledge
+    difficulty: easy
+    checks:
+      - type: regex
+        value: "rate\\s+limit|too many requests"
+      - type: contains
+        value: "backoff"
+      - type: tool_called
+        tool: knowledge_lookup
+
+  - id: multi_tool_07
+    task: "Find the engineering manager software tool approval limit in company policy and calculate the annual cost of a $45/month tool."
+    expected_outcome: "540"
+    category: multi_tool
+    difficulty: hard
+    checks:
+      - type: contains
+        value: "540"
+      - type: tool_called
+        tools: ["file_search", "calculator"]
+      - type: max_steps
+        max_steps: 10
+
+  - id: onboarding_faq_08
+    task: "Where are local trace files stored by default and in what file format?"
+    expected_outcome: ".agentprobe/traces/ as .jsonl"
+    category: file_search
+    difficulty: medium
+    checks:
+      - type: contains
+        value: [".agentprobe/traces", "jsonl"]
+      - type: tool_called
+        tool: file_search
