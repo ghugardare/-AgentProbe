@@ -19,7 +19,7 @@ class Difficulty(StrEnum):
 
 
 class CheckType(StrEnum):
-    """Supported Phase 2 evaluation check types."""
+    """Supported evaluation check types."""
 
     EXACT_MATCH = "exact_match"
     TOLERANCE_MATCH = "tolerance_match"
@@ -28,6 +28,7 @@ class CheckType(StrEnum):
     TOOL_CALLED = "tool_called"
     TOOL_NOT_CALLED = "tool_not_called"
     MAX_STEPS = "max_steps"
+    LLM_JUDGE = "llm_judge"
 
 
 class TokenPricing(BaseModel):
@@ -58,6 +59,8 @@ class CheckSpec(BaseModel):
     max_steps: int | None = Field(default=None, ge=1)
     min_calls: int = Field(default=1, ge=1)
     require_valid: bool = False
+    rubric: str | None = None
+    threshold: float = Field(default=0.7, ge=0.0, le=1.0)
 
     @model_validator(mode="before")
     @classmethod

@@ -4,18 +4,20 @@ from __future__ import annotations
 
 from enum import StrEnum
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 
 from agentprobe.analysis.taxonomy import FailureType
 from agentprobe.config import AgentProbeConfig
-from agentprobe.eval.metrics import (
-    CaseConsistencySummary,
-    CaseEvaluationResult,
-    EvaluationRun,
-    compute_consistency_summaries,
-)
-from agentprobe.storage.sqlite_store import SQLiteRunStorage
+
+if TYPE_CHECKING:
+    from agentprobe.eval.metrics import (
+        CaseConsistencySummary,
+        CaseEvaluationResult,
+        EvaluationRun,
+    )
+    from agentprobe.storage.sqlite_store import SQLiteRunStorage
 
 
 class CaseTransitionType(StrEnum):
@@ -190,6 +192,8 @@ def _index_case_attempts(
     run: EvaluationRun,
 ) -> tuple[dict[str, list[CaseEvaluationResult]], dict[str, CaseConsistencySummary]]:
     """Group raw attempts by case_id and resolve per-case consistency summaries."""
+    from agentprobe.eval.metrics import compute_consistency_summaries
+
     attempts_by_case: dict[str, list[CaseEvaluationResult]] = {}
     for item in run.case_results:
         attempts_by_case.setdefault(item.case_id, []).append(item)
@@ -409,6 +413,8 @@ def compare_run_ids(
 ) -> RunComparison:
     """Load two stored evaluation runs from SQLite and return their RunComparison."""
     if store is None:
+        from agentprobe.storage.sqlite_store import SQLiteRunStorage
+
         config = AgentProbeConfig(data_dir=Path(data_dir)) if data_dir else AgentProbeConfig()
         store = SQLiteRunStorage(config=config)
 

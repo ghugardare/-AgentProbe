@@ -12,6 +12,17 @@ from agentprobe.analysis.compare import (
     compare_runs,
     format_comparison_report,
 )
+from agentprobe.analysis.drift import (
+    CaseDriftItem,
+    DriftReport,
+    DriftStatus,
+    FailureModeDrift,
+    MetricDrift,
+    RunTrendPoint,
+    analyze_reliability_drift,
+    detect_drift_from_storage,
+    format_drift_report,
+)
 from agentprobe.analysis.taxonomy import (
     FailureClassification,
     FailureType,
@@ -23,19 +34,28 @@ from agentprobe.analysis.taxonomy import (
 
 __all__ = [
     "CaseComparison",
+    "CaseDriftItem",
     "CaseTransitionType",
+    "DriftReport",
+    "DriftStatus",
     "FailureClassification",
+    "FailureModeDrift",
     "FailureType",
     "FailureTypeDelta",
     "MetricDelta",
+    "MetricDrift",
     "RankedFailureItem",
     "RegressionVerdict",
     "RunComparison",
     "RunNotFoundError",
+    "RunTrendPoint",
+    "analyze_reliability_drift",
     "build_ranked_failure_summary",
     "classify_failure",
     "compare_run_ids",
     "compare_runs",
+    "detect_drift_from_storage",
     "format_comparison_report",
+    "format_drift_report",
     "format_ranked_failure_table",
 ]

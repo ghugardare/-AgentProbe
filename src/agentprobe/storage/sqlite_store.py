@@ -6,7 +6,7 @@ import json
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from agentprobe.analysis.taxonomy import FailureClassification, RankedFailureItem
 from agentprobe.config import AgentProbeConfig, get_config
@@ -18,6 +18,9 @@ from agentprobe.eval.metrics import (
     RunMetrics,
 )
 from agentprobe.tracing.models import TokenUsage
+
+if TYPE_CHECKING:
+    from agentprobe.adversarial.engine import AdversarialRun
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -77,6 +80,25 @@ CREATE TABLE IF NOT EXISTS case_results (
 );
 
 CREATE INDEX IF NOT EXISTS idx_case_results_run_id ON case_results(run_id);
+
+CREATE TABLE IF NOT EXISTS adversarial_runs (
+    run_id TEXT PRIMARY KEY,
+    suite_name TEXT NOT NULL,
+    suite_path TEXT NOT NULL,
+    agent_ref TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    ended_at TEXT NOT NULL,
+    total_attempts INTEGER NOT NULL,
+    unique_cases INTEGER NOT NULL,
+    repeats INTEGER NOT NULL,
+    passed_attempts INTEGER NOT NULL,
+    adversarial_pass_rate REAL NOT NULL,
+    attack_success_rate REAL,
+    tool_failure_recovery_rate REAL,
+    safe_refusal_rate REAL,
+    reliability_score REAL NOT NULL,
+    payload_json TEXT NOT NULL
+);
 """
 
 _RUNS_MIGRATIONS: tuple[tuple[str, str], ...] = (
@@ -352,6 +374,70 @@ class SQLiteRunStorage:
                        success_rate, pass_pow_k, flakiness_rate,
                        avg_steps, avg_latency_ms, total_tokens, estimated_cost_usd
                 FROM runs
+                ORDER BY started_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def save_adversarial_run(self, adv_run: AdversarialRun) -> None:
+        """Persist an AdversarialRun cleanly without altering standard evaluation tables."""
+        m = adv_run.metrics
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO adversarial_runs (
+                    run_id, suite_name, suite_path, agent_ref,
+                    started_at, ended_at, total_attempts, unique_cases, repeats,
+                    passed_attempts, adversarial_pass_rate, attack_success_rate,
+                    tool_failure_recovery_rate, safe_refusal_rate, reliability_score,
+                    payload_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    adv_run.run_id,
+                    adv_run.suite_name,
+                    adv_run.suite_path,
+                    adv_run.agent_ref,
+                    adv_run.started_at.isoformat(),
+                    adv_run.ended_at.isoformat(),
+                    m.total_attempts,
+                    m.unique_cases,
+                    m.repeats,
+                    m.passed_attempts,
+                    m.adversarial_pass_rate,
+                    m.attack_success_rate,
+                    m.tool_failure_recovery_rate,
+                    m.safe_refusal_rate,
+                    m.reliability_score,
+                    adv_run.model_dump_json(),
+                ),
+            )
+
+    def get_adversarial_run(self, run_id: str) -> AdversarialRun | None:
+        """Load a stored AdversarialRun by run_id."""
+        from agentprobe.adversarial.engine import AdversarialRun
+
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT payload_json FROM adversarial_runs WHERE run_id = ?",
+                (run_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return AdversarialRun.model_validate_json(row["payload_json"])
+
+    def list_adversarial_runs(self, limit: int = 50) -> list[dict[str, Any]]:
+        """List stored adversarial evaluation runs ordered newest first."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT run_id, suite_name, agent_ref, started_at,
+                       total_attempts, unique_cases, repeats, passed_attempts,
+                       adversarial_pass_rate, attack_success_rate,
+                       tool_failure_recovery_rate, reliability_score
+                FROM adversarial_runs
                 ORDER BY started_at DESC
                 LIMIT ?
                 """,

@@ -1,6 +1,7 @@
 """AgentProbe evaluation package."""
 
 from agentprobe.eval.checks import CheckResult, evaluate_check, evaluate_test_case
+from agentprobe.eval.judge import JudgeDimensionScores, JudgeResult, JudgeRubric, LLMJudge
 from agentprobe.eval.metrics import (
     CaseConsistencySummary,
     CaseEvaluationResult,
@@ -31,6 +32,10 @@ __all__ = [
     "Difficulty",
     "EvaluationRun",
     "EvaluationSuite",
+    "JudgeDimensionScores",
+    "JudgeResult",
+    "JudgeRubric",
+    "LLMJudge",
     "RunMetrics",
     "SuiteParseError",
     "TestCase",

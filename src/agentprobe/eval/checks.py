@@ -7,6 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from agentprobe.eval.judge import JudgeRubric, LLMJudge
 from agentprobe.eval.suite import CheckSpec, CheckType, TestCase
 from agentprobe.tracing.models import StepType, TraceSummary
 
@@ -242,12 +243,51 @@ def _check_max_steps(check: CheckSpec, trace: TraceSummary) -> CheckResult:
     )
 
 
+def _check_llm_judge(
+    check: CheckSpec,
+    output: str,
+    test_case: TestCase,
+    judge: LLMJudge | None = None,
+) -> CheckResult:
+    active_judge = judge or LLMJudge()
+    rubric = JudgeRubric(
+        pass_threshold=check.threshold,
+        custom_instructions=check.rubric or (str(check.value) if check.value else ""),
+    )
+    expected = str(test_case.expected_outcome) if test_case.expected_outcome is not None else None
+    result = active_judge.evaluate(
+        task=test_case.task,
+        output=output,
+        expected=expected,
+        rubric=rubric,
+    )
+    if not result.available or result.passed is None:
+        return CheckResult(
+            check_type=check.type.value,
+            passed=False,
+            message=result.explanation,
+            details={"available": False, "error": result.error},
+        )
+    return CheckResult(
+        check_type=check.type.value,
+        passed=result.passed,
+        message=result.explanation,
+        details={
+            "available": True,
+            "overall_score": result.overall_score,
+            "scores": result.scores.model_dump() if result.scores else None,
+            "model": result.model,
+        },
+    )
+
+
 def evaluate_check(
     check: CheckSpec,
     *,
     output: str,
     trace: TraceSummary,
     test_case: TestCase,
+    judge: LLMJudge | None = None,
 ) -> CheckResult:
     """Run a single CheckSpec against an agent's final output and execution trace."""
     if check.type == CheckType.EXACT_MATCH:
@@ -264,6 +304,8 @@ def evaluate_check(
         return _check_tool_not_called(check, trace)
     if check.type == CheckType.MAX_STEPS:
         return _check_max_steps(check, trace)
+    if check.type == CheckType.LLM_JUDGE:
+        return _check_llm_judge(check, output, test_case, judge=judge)
 
     return CheckResult(
         check_type=str(check.type),
@@ -277,6 +319,7 @@ def evaluate_test_case(
     *,
     output: str,
     trace: TraceSummary,
+    judge: LLMJudge | None = None,
 ) -> list[CheckResult]:
     """Evaluate all checks configured on a TestCase.
 
@@ -288,6 +331,6 @@ def evaluate_test_case(
         specs = [CheckSpec(type=CheckType.CONTAINS, value=str(test_case.expected_outcome))]
 
     return [
-        evaluate_check(spec, output=output, trace=trace, test_case=test_case)
+        evaluate_check(spec, output=output, trace=trace, test_case=test_case, judge=judge)
         for spec in specs
     ]
